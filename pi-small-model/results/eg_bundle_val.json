@@ -1,0 +1,27 @@
+{
+ "delta": 0.0225,
+ "yesno_agree": 0.8642,
+ "taus": {
+  "objects": 0.0032588839530944824,
+  "colors": 0.008101046085357666,
+  "scenes": 7.039308547973633e-05
+ },
+ "curves": {
+  "objects": {
+   "coverage": 0.814,
+   "agreement_answered": 0.7002457002457002,
+   "all": 0.635
+  },
+  "colors": {
+   "coverage": 0.371,
+   "agreement_answered": 0.7008086253369272,
+   "all": 0.502
+  },
+  "scenes": {
+   "coverage": 0.994,
+   "agreement_answered": 0.7002012072434608,
+   "all": 0.698
+  }
+ },
+ "target": 0.7
+}
