@@ -1,7 +1,7 @@
 # MetaGlance: Offline Visual Question Answering for Smart Glasses
 
 **ECE 690OD: Advanced On-Device Deep Learning, UMass Amherst (final project)**
-Ujwal Konanur Vinay · Mihir Sangli · Nibin Joseph
+[Ujwal Konanur Vinay](https://github.com/ujju0906) · [Mihir Sangli](https://github.com/msangli-sudo) · [Nibin Joseph](https://github.com/nibinvjoseph)
 
 MetaGlance lets someone wearing camera glasses ask a spoken question about what they see ("what is this?",
 "what colour is this shirt?", "what does this sign say?") and hear an answer, **with no internet and no cloud**.
@@ -10,9 +10,11 @@ Everything runs on two devices the user owns:
 - **A Raspberry Pi 3B+ on the glasses** answers simple questions in about 2 seconds using a small distilled model.
 - **An Android phone** runs a 4-bit vision-language model (VLM) through llama.cpp for everything else.
 
-<!-- Demo video: drag the .mp4 into GitHub's README editor and paste the generated link here -->
-https://youtube.com/shorts/gnYXhh2Gwpo?si=DOGCF9vBQaLqR3_o
+## Demo
 
+[![MetaGlance demo: click to watch on YouTube](https://img.youtube.com/vi/gnYXhh2Gwpo/hqdefault.jpg)](https://youtube.com/shorts/gnYXhh2Gwpo)
+
+*Click the image to watch the demo on YouTube.*
 
 ---
 
