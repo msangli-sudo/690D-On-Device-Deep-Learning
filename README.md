@@ -11,6 +11,8 @@ Everything runs on two devices the user owns:
 - **An Android phone** runs a 4-bit vision-language model (VLM) through llama.cpp for everything else.
 
 <!-- Demo video: drag the .mp4 into GitHub's README editor and paste the generated link here -->
+https://youtube.com/shorts/gnYXhh2Gwpo?si=DOGCF9vBQaLqR3_o
+
 
 ---
 
