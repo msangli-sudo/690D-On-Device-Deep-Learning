@@ -1,0 +1,159 @@
+person
+face
+hand
+finger
+book
+notebook
+pen
+pencil
+paper
+newspaper
+phone
+smartphone
+laptop
+computer keyboard
+computer mouse
+monitor
+television
+remote control
+headphones
+earbuds
+speaker
+camera
+charger
+cable
+usb stick
+water bottle
+bottle
+cup
+mug
+glass
+wine glass
+bowl
+plate
+fork
+knife
+spoon
+chopsticks
+pan
+pot
+kettle
+bag
+backpack
+handbag
+suitcase
+wallet
+keys
+key
+watch
+glasses
+sunglasses
+hat
+cap
+shirt
+t-shirt
+jacket
+shoe
+sneaker
+sock
+umbrella
+chair
+couch
+sofa
+bed
+pillow
+blanket
+table
+desk
+shelf
+bookshelf
+lamp
+clock
+mirror
+door
+window
+curtain
+tv stand
+fan
+air conditioner
+refrigerator
+microwave
+oven
+toaster
+sink
+toilet
+towel
+toothbrush
+soap
+scissors
+tape
+stapler
+calculator
+ruler
+backpack strap
+plant
+potted plant
+flower
+rose
+daisy
+sunflower
+tulip
+tree
+grass
+cat
+dog
+bird
+horse
+cow
+sheep
+fish
+apple
+banana
+orange
+lemon
+grape
+strawberry
+tomato
+carrot
+broccoli
+onion
+potato
+bread
+sandwich
+pizza
+burger
+cake
+cookie
+chocolate
+coffee
+tea
+egg
+rice
+noodles
+salad
+car
+bicycle
+motorcycle
+bus
+truck
+train
+airplane
+boat
+traffic light
+stop sign
+bench
+guitar
+piano
+football
+basketball
+tennis racket
+skateboard
+toy
+teddy bear
+board game
+poster
+painting
+picture frame
+sign
+screen
+whiteboard

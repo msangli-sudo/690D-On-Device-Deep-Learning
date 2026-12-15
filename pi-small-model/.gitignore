@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.venv-teacher/
+.venv-student/
+data/coco_sample/
+data/caltech101/
+data/glasses/
+distill/cache/
+models/
+*.tflite
+*.keras
+.venv-clip/
+*.onnx
+data/vqa/

@@ -1,0 +1,42 @@
+[
+ {
+  "view": "original",
+  "cos_to_original": 1.0,
+  "objects_top1": 1.0,
+  "objects_in_top3": 1.0,
+  "colors_top1": 1.0,
+  "colors_in_top3": 1.0,
+  "scenes_top1": 1.0,
+  "scenes_in_top3": 1.0
+ },
+ {
+  "view": "square_224",
+  "cos_to_original": 0.9604687690734863,
+  "objects_top1": 0.8233333333333334,
+  "objects_in_top3": 0.9633333333333334,
+  "colors_top1": 0.7266666666666667,
+  "colors_in_top3": 0.9266666666666666,
+  "scenes_top1": 0.8433333333333334,
+  "scenes_in_top3": 0.9866666666666667
+ },
+ {
+  "view": "square_128",
+  "cos_to_original": 0.9290079474449158,
+  "objects_top1": 0.73,
+  "objects_in_top3": 0.9266666666666666,
+  "colors_top1": 0.6533333333333333,
+  "colors_in_top3": 0.8966666666666666,
+  "scenes_top1": 0.7666666666666667,
+  "scenes_in_top3": 0.9533333333333334
+ },
+ {
+  "view": "square_96",
+  "cos_to_original": 0.919389009475708,
+  "objects_top1": 0.6733333333333333,
+  "objects_in_top3": 0.8833333333333333,
+  "colors_top1": 0.63,
+  "colors_in_top3": 0.8633333333333333,
+  "scenes_top1": 0.7566666666666667,
+  "scenes_in_top3": 0.9566666666666667
+ }
+]

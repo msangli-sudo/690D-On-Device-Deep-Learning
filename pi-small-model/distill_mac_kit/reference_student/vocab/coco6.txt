@@ -1,0 +1,6 @@
+chair
+couch
+tv
+remote
+book
+vase
