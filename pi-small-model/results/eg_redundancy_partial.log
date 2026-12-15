@@ -1,0 +1,16 @@
+W1206 17:09:03.370000 38759 .venv-teacher/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+W1206 17:09:03.404000 38759 .venv-teacher/lib/python3.12/site-packages/torch/utils/_pytree.py:646] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1206 17:09:03.438000 38759 .venv-teacher/lib/python3.12/site-packages/torch/utils/_pytree.py:646] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/google/embeddinggemma-2: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'google/embeddinggemma-2'.
+Loading weights:   0%|          | 0/624 [00:00<?, ?it/s]Loading weights:   0%|          | 2/624 [00:00<00:58, 10.66it/s]Loading weights:  88%|████████▊ | 546/624 [00:00<00:00, 2343.11it/s]Loading weights: 100%|██████████| 624/624 [00:00<00:00, 1722.57it/s]
+vision layers 16, language layers 24, default soft tokens 280
+full model: 579 billion multiply-adds per image (vision 537)
+full model (check: should be ~1.0)     cos 1.0000 | same obj 100% col 100% scn 100% | compute 100.0% -> Pi ~ 90.0 s
+soft tokens 140                        cos 0.9668 | same obj  80% col  68% scn  88% | compute  43.2% -> Pi ~ 38.8 s
+soft tokens 70                         cos 0.9359 | same obj  75% col  65% scn  78% | compute  19.9% -> Pi ~ 17.9 s
+skip vision layer 0                    cos 0.8500 | same obj  60% col  35% scn  42% | compute  94.2% -> Pi ~ 84.8 s
+skip vision layer 1                    cos 0.9843 | same obj  88% col  85% scn  95% | compute  94.2% -> Pi ~ 84.8 s
+skip vision layer 2                    cos 0.9937 | same obj  98% col  78% scn  92% | compute  94.2% -> Pi ~ 84.8 s
+skip vision layer 3                    cos 0.9806 | same obj  92% col  68% scn  82% | compute  94.2% -> Pi ~ 84.8 s
+skip vision layer 4                    cos 0.9884 | same obj  95% col  75% scn  88% | compute  94.2% -> Pi ~ 84.8 s
+skip vision layer 5                    cos 0.8321 | same obj  30% col  52% scn  35% | compute  94.2% -> Pi ~ 84.8 s

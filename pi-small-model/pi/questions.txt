@@ -1,0 +1,17 @@
+# One question per line. ./ask.sh --all runs them all (a new webcam photo for each).
+# Answered on the Pi (small model):
+what is in front of me
+what is this
+what am I looking at
+is this a chair
+is there a person
+is this a cup
+where am I
+what room is this
+what colour is this
+# Rerouted to the big model (Gemma on the phone):
+how many people are there
+what does this say
+what sports could I play with it
+why is this here
+can I eat this

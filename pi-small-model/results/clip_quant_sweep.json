@@ -1,0 +1,37 @@
+[
+ {
+  "config": "all ops, MinMax",
+  "file": "image_int8_0.onnx",
+  "MB": 12.4,
+  "cos": 0.1159,
+  "same_object": 0.0
+ },
+ {
+  "config": "Conv+MatMul+Gemm only, MinMax",
+  "file": "image_int8_1.onnx",
+  "MB": 12.3,
+  "cos": 0.1388,
+  "same_object": 0.02
+ },
+ {
+  "config": "Conv only, MinMax",
+  "file": "image_int8_2.onnx",
+  "MB": 20.1,
+  "cos": 0.1417,
+  "same_object": 0.02
+ },
+ {
+  "config": "Conv only, Percentile 99.99",
+  "file": "image_int8_3.onnx",
+  "MB": 20.1,
+  "cos": 0.3854,
+  "same_object": 0.18
+ },
+ {
+  "config": "Conv+MatMul+Gemm, Percentile 99.99",
+  "file": "image_int8_4.onnx",
+  "MB": 12.3,
+  "cos": 0.3857,
+  "same_object": 0.16
+ }
+]

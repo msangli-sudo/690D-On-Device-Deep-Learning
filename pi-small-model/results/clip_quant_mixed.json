@@ -1,0 +1,30 @@
+[
+ {
+  "config": "1x1 convs only, MinMax",
+  "file": "image_mixed_0.onnx",
+  "MB": 20.9,
+  "cos": 0.4461,
+  "same_object": 0.16
+ },
+ {
+  "config": "1x1 convs only, Percentile 99.999",
+  "file": "image_mixed_1.onnx",
+  "MB": 20.9,
+  "cos": 0.8319,
+  "same_object": 0.66
+ },
+ {
+  "config": "all convs except depthwise, MinMax",
+  "file": "image_mixed_2.onnx",
+  "MB": 20.9,
+  "cos": 0.395,
+  "same_object": 0.12
+ },
+ {
+  "config": "1x1 convs except stage 0, MinMax",
+  "file": "image_mixed_3.onnx",
+  "MB": 21.0,
+  "cos": 0.7118,
+  "same_object": 0.56
+ }
+]

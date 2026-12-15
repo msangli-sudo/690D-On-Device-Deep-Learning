@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Glance test</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;max-width:560px;margin:16px auto;padding:0 12px}
+input{width:100%;font-size:18px;padding:10px;box-sizing:border-box}
+button{font-size:18px;padding:10px 16px;margin-top:8px}
+#out{margin-top:14px} img{width:100%;border-radius:6px;margin-top:8px}
+.ok{color:#14743a;font-size:22px;font-weight:600} .re{color:#a35200;font-size:20px;font-weight:600}
+pre{background:#f3f3f3;padding:8px;font-size:12px;white-space:pre-wrap}
+</style></head><body>
+<h3>Glance: ask the Pi</h3>
+<form id="f"><input id="q" placeholder="what is in front of me" autocomplete="off">
+<button>Ask</button> <label><input type="checkbox" id="spk" checked style="width:auto"> speak</label></form>
+<div id="out"></div>
+<script>
+const out = document.getElementById('out');
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const q = document.getElementById('q').value.trim() || 'what is in front of me';
+  out.textContent = 'asking...';
+  const t = performance.now();
+  try {
+    const r = await fetch('/small_model', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                           body: JSON.stringify({text: q, return_image: true})});
+    const d = await r.json();
+    const ms = Math.round(performance.now() - t);
+    let head;
+    if (d.status === 'answered') head = `<div class="ok">${d.answer}</div>`;
+    else if (d.status === 'reroute') head = `<div class="re">Reroute to big model</div><div>${d.reason}${d.hint ? ' (hint: ' + d.hint + ')' : ''}</div>`;
+    else head = `<div class="re">Error</div><div>${d.error}</div>`;
+    const img = d.image_b64 ? `<img src="data:image/jpeg;base64,${d.image_b64}">` : '';
+    delete d.image_b64;
+    out.innerHTML = head + `<div>round trip ${ms} ms</div>` + img + `<pre>${JSON.stringify(d, null, 1)}</pre>`;
+    if (document.getElementById('spk').checked && d.answer && window.speechSynthesis)
+      speechSynthesis.speak(new SpeechSynthesisUtterance(d.answer));
+  } catch (err) { out.textContent = 'failed: ' + err; }
+};
+</script></body></html>

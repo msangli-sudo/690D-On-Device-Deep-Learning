@@ -1,0 +1,30 @@
+a bedroom
+a living room
+a kitchen
+a bathroom
+a dining room
+an office
+a classroom
+a library
+a hallway
+a garage
+a balcony
+a garden
+a park
+a street
+a parking lot
+a restaurant
+a cafe
+a store
+a supermarket
+a gym
+a hospital
+a bus stop
+a train station
+an airport
+a beach
+a forest
+a mountain
+a lab
+a corridor
+a staircase

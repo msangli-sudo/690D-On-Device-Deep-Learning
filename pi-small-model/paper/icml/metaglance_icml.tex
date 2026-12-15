@@ -1,0 +1,389 @@
+%%%%%%%% MetaGlance, ICML 2026 format, 6-page version %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Build: pdflatex metaglance_icml && bibtex metaglance_icml && pdflatex x2   (or: tectonic metaglance_icml.tex)
+% Whole paper, references included, is meant to fit in 6 pages. The longer version with appendices is
+% metaglance_icml_long.tex.
+% Modes: [preprint] shows the authors (this file); no option = anonymous submission for review.
+
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% For the double-blind submission, remove [preprint]: the style file then hides the authors.
+\usepackage[preprint]{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\icmltitlerunning{MetaGlance: Offline Visual Question Answering for Smart Glasses}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{MetaGlance: Offline Visual Question Answering for Smart Glasses\\
+    with a Distilled Router on a Raspberry Pi and a Token-Budgeted VLM on a Phone}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Ujwal Konanur Vinay}{cics}
+    \icmlauthor{Mihir Sangli}{ece}
+    \icmlauthor{Nibin Joseph}{ece}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{cics}{Manning College of Information and Computer Sciences, University of Massachusetts Amherst, Amherst, MA, USA}
+  \icmlaffiliation{ece}{Department of Electrical and Computer Engineering, University of Massachusetts Amherst, Amherst, MA, USA}
+
+  \icmlcorrespondingauthor{Ujwal Konanur Vinay}{ukonanurvina@umass.edu}
+
+  \icmlkeywords{on-device inference, knowledge distillation, model cascades, selective prediction, visual question answering, quantization}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Smart glasses that answer questions about what the wearer sees usually upload the image to a cloud server. We
+present MetaGlance, an offline two-tier system: a Raspberry Pi~3B+ on the glasses answers simple questions and hands
+the rest, with the frame, to a 4-bit vision-language model (VLM) on the user's phone. The Pi combines a 176\,KB int8
+question classifier, trained on weak labels derived from VQA~v2 answers, with a frozen MobileCLIP2-S0 image tower
+distilled into the embedding space of a 440M-parameter teacher, so the Pi can reuse the teacher's answer tables.
+Distillation raises agreement with the teacher by 8--16 points, and the classifier keeps 3.7$\times$ more simple
+questions on the Pi than keyword rules, at 84.5\% precision. On the phone, 98\% of the time to first token is spent
+in the vision encoder, so we bound the visual tokens before the encoder, cutting it from 119.6\,s to 41.6\,s. The Pi
+answers 58\% of questions in 1.5--2.5\,s, and the estimated mean wait falls from 41.6\,s to 18.9\,s.
+\end{abstract}
+
+% ===========================================================================
+\section{Introduction}
+
+Camera glasses on the market describe scenes or read signs by uploading the image to a server. This needs a
+connection and sends pictures of the user's home, documents and medicines off their devices; for a visually impaired
+person asking ``what colour is this shirt?'' in a store, no signal means no answer. Running a VLM locally removes both
+problems, but the hardware near the glasses is weak: a Raspberry Pi has about 1\,GB of RAM, and even a phone needed
+close to 90\,s before the first token of a 4B-parameter VLM in our first tests. Many everyday questions, however,
+have short answers from a fixed list (``what is this?'', ``am I indoors?''), which an embedding model can pick by
+nearest neighbour; reading, counting and world knowledge need a generative VLM. This suggests a cascade, provided the
+small tier can tell easy from hard questions and knows when it is unsure.
+
+Building it on a 1\,GB device raises three problems: (i) \emph{routing without in-domain labels}, since no corpus of
+glasses questions exists and hand-written rules overfit to their authors' examples; (ii) \emph{reusing a teacher that
+does not fit} in the Pi's memory; and (iii) \emph{making the fallback tolerable}, where the usual compression tools
+target the wrong part of the phone model. Our contributions are:
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{A weakly supervised router}: a 176\,KB int8 n-gram classifier trained on 150k VQA~v2 questions labelled
+by the kind of answer annotators gave; on 80k held-out questions it keeps 71.8\% of simple questions at 84.5\%
+precision, against 19.3\% at 56.4\% for keyword rules (\cref{sec:qclf}).
+\item \textbf{Cross-model embedding distillation}: a frozen MobileCLIP2-S0 tower plus a 5.3\,MB head, trained with a
+cosine and table-ranking loss, raises agreement with the teacher from 53.7/38.7/54.0\% to 61.7/50.7/70.0\%
+(objects/colours/scenes), with selective answering by calibrated score gaps (\cref{sec:kd}).
+\item \textbf{An encoder-bound view of on-device VLMs}: we compress Gemma~3 4B to 3.08\,GB without measurable loss,
+show this barely helps latency, and instead set a pre-encoder visual-token budget on a dynamic-resolution VLM, a
+2.9$\times$ speed-up with no retraining (\cref{sec:phone}).
+\end{itemize}
+
+% ===========================================================================
+\section{Related Work}
+
+\textbf{Compact embeddings and distillation.} CLIP~\citep{radford2021clip} classifies zero-shot by comparing image
+and label vectors; MobileCLIP2~\citep{faghri2025mobileclip2} brings this to mobile latency, and a multimodal
+EmbeddingGemma~\citep{vera2025embeddinggemma} model is our teacher. \citet{hinton2015distilling} match softened outputs;
+our loss combines feature matching~\citep{romero2015fitnets} with a KL term over each answer table, close to
+relational distillation~\citep{park2019relational}, but across model families with a frozen student backbone.
+
+\textbf{Cascades and routing.} Early-exit networks~\citep{teerapittayanon2016branchynet} stop when an internal
+classifier is confident; FrugalGPT~\citep{chen2023frugalgpt} and RouteLLM~\citep{ong2024routellm} route queries
+between cheap and expensive LLMs. Our router uses the question (a linear n-gram classifier in the style of
+\citet{joulin2017bag}, weakly supervised~\citep{ratner2017snorkel} from VQA~v2~\citep{goyal2017vqav2}) and the image (a
+selective-classification threshold~\citep{geifman2017selective}), and both tiers are user-owned devices.
+
+\textbf{Efficient VLM inference.} FastV~\citep{chen2024fastv} and ToMe~\citep{bolya2023tome} drop or merge visual
+tokens inside the language model or encoder. Qwen2-VL~\citep{wang2024qwen2vl} introduced native dynamic resolution,
+kept in Qwen3-VL~\citep{bai2025qwen3vl}, which our budget relies on; Gemma~3~\citep{gemma2025gemma3} has a
+fixed-resolution encoder and a quantization-aware (QAT) release, our baseline. Both run in llama.cpp~\citep{llamacpp}.
+
+% ===========================================================================
+\section{System Overview}
+\label{sec:system}
+
+The phone transcribes the spoken question and sends only its text to the Pi over a local HTTP endpoint. The Pi (four
+Cortex-A53 cores, about 390\,MB free memory) grabs a 640$\times$480 frame from the glasses' webcam and returns either
+a short answer or a \emph{reroute} carrying the frame as a JPEG, after which the phone runs the VLM in our Kotlin
+wrapper around llama.cpp on the CPU and speaks the answer sentence by sentence. The app logs load, encode, prefill and
+decode times; all phone timings below come from that log. A frame leaves the glasses only when it is needed.
+
+% ===========================================================================
+\section{The Pi Tier}
+\label{sec:pi}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=3.5mm,
+  proc/.style={draw, rounded corners=2pt, align=center, fill=blue!6, inner sep=2pt, text width=30mm},
+  dec/.style={draw, diamond, aspect=2.2, align=center, fill=yellow!10, inner sep=0.5pt},
+  out/.style={draw, rounded corners=2pt, align=center, inner sep=2pt},
+  >={Stealth[length=1.6mm]}]
+\node[out] (q) {Question text};
+\node[dec, below=of q] (t) {Simple type?};
+\node[font=\tiny, left=1mm of t, align=right] {question\\classifier};
+\node[proc, below=of t] (m) {Distilled image model:\\frame vs.\ answer table};
+\node[dec, below=of m] (g) {Gap $\ge\tau_k$?};
+\node[out, fill=green!10, below=of g] (a) {Answer on Pi (1.5--2.5\,s)};
+\node[out, fill=orange!15, right=10mm of m, text width=20mm] (r) {Reroute frame +\\question to phone\\($\sim$42\,s)};
+\draw[->] (q) -- (t);
+\draw[->] (t) -- node[right]{yes} (m);
+\draw[->] (m) -- (g);
+\draw[->] (g) -- node[right]{yes} (a);
+\draw[->] (t.east) -| node[pos=0.25, above]{no} (r.north);
+\draw[->] (g.east) -| node[pos=0.25, below]{no} (r.south);
+\end{tikzpicture}
+\caption{Router on the Pi. The phone is the default; the Pi answers only when both checks pass.}
+\label{fig:router}
+\end{figure}
+
+\subsection{Two-Step Router}
+\label{sec:router}
+
+\textbf{Step~1} types the question from its text as one of the four types the Pi serves (OBJECT, COLOR, SCENE, YESNO)
+or one it does not (COUNT, READ, REASON); the latter are rerouted in 0.25--0.28\,s, before the image model runs
+(\cref{fig:router}). A yes/no question stays on the Pi only if the thing asked about is a known object of at most
+three words. \textbf{Step~2} embeds the frame and scores it against a precomputed table for the type (159 objects,
+19 colours or 30 scenes, embedded by the teacher's text tower as ``a photo of a \{\}''). With $s_1 \ge s_2$ the top
+two cosine similarities, the Pi answers only if $s_1 - s_2 \ge \tau_k$ for table $k$, and otherwise reroutes. Yes/no
+questions compare the thing's score with the best object score minus a margin $\delta = 0.0225$, rerouting when
+within 0.006 of that line. The router is deliberately asymmetric: an easy question sent to the phone only costs time,
+but a hard one kept on the Pi gives a confident wrong answer that a user who cannot see the scene cannot detect.
+
+\subsection{A Weakly Supervised Question Classifier}
+\label{sec:qclf}
+
+\textbf{Labels from answers.} No glasses questions are labelled with our seven types, so we derive weak labels from
+VQA~v2: 443,757 training and 214,354 validation questions about COCO photos, each with 10 human answers. Step~1
+should decide what \emph{kind} of answer a question asks for, while step~2 decides whether the Pi knows it, so we label
+each question by the kind of answer annotators gave. OBJECT is a what/which question whose majority answer is one of
+445 known object names; COLOR has a colour answer; SCENE asks where or about a place and has a place answer; YESNO is
+an identity or existence check about one thing (``is this a~\dots''); COUNT and READ come from wording; everything else
+is REASON. Small-type labels need at least 4 of 10 annotators to agree. After deduplication this gives 150,489
+training and 80,754 validation questions. We add the 41 example questions of our laptop prototype for first-person
+phrasing; none is in any test set.
+
+\textbf{Model.} After lower-casing and expanding contractions, each question becomes binary features (words, word
+pairs, first word, first two words, length bucket); the 22,288 seen at least five times are kept. A multinomial
+logistic regression is trained with natural class frequencies, so a small type's probability estimates how likely the
+human answer is of that kind (class-balanced training pushed ``what is it made of'' to OBJECT). Weights are int8 with
+one scale per class (156k parameters, 176\,KB), with no change in 7-way validation accuracy (92.19\% vs.\ 92.18\%
+in float); inference is a sparse dot product, 0.09\,ms per question on a laptop CPU. A one-hidden-layer MLP was
+4 points worse and 6$\times$ larger. A small type is accepted only if its probability is at least $\theta = 0.55$,
+the smallest value giving 90\% precision on validation.
+
+\begin{table}[t]
+\caption{Router step~1, keyword rules vs.\ our classifier. ``Kept'' = routed to the Pi. VQA labels are weak;
+hand-written sets list hard kept / easy sent to the phone.}
+\label{tab:qclf}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Rules & \textbf{Classifier} & Both & Either \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{VQA v2 val, 80,754 questions}} \\
+Precision of kept (\%) & 56.4 & \textbf{84.5} & 90.4 & 74.0 \\
+Simple kept (recall, \%) & 19.3 & \textbf{71.8} & 15.8 & 75.2 \\
+Hard questions kept & 2,018 & \textbf{1,776} & 227 & 3,567 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Hand-written sets (hard kept / easy sent)}} \\
+Everyday, 42 & 0 / 2 & 0 / 9 & 0 / 9 & 0 / 2 \\
+Everyday (fresh), 42 & 0 / 1 & 0 / 7 & 0 / 7 & 0 / 1 \\
+Ball: 20 hard, 15 easy & 0 / 0 & 1 / 1 & 0 / 1 & 1 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Results.} The keyword rules it replaces (\cref{tab:qclf}) were written while testing on our hand-written
+sets and are nearly perfect there, but on VQA~v2 they keep only 19.3\% of simple questions, and 43.6\% of what they
+keep is not simple. The classifier keeps 3.7$\times$ as many simple questions at 84.5\% precision and fewer hard
+ones. On our sets it keeps no hard everyday question and 1 of 20 knowledge questions (``what are they playing''); it
+sends more easy questions to the phone, mostly first-person or imperative phrasings rare in VQA (``tell me the
+colour''), which costs latency, not correctness.
+
+\subsection{Cross-Model Embedding Distillation}
+\label{sec:kd}
+
+\textbf{Why distill.} The answer tables live in the space of the teacher, a multimodal EmbeddingGemma model with 439M
+parameters without its audio tower (1,755\,MB in fp32); Google reports $\sim$567\,MB quantized, against $\sim$390\,MB
+free on the Pi, and scaling its laptop CPU time by our measured laptop-to-Pi ratio gives 80--95\,s per image. Int8
+weights do not make it faster, as PyTorch lacks fast int8 kernels on this CPU. MobileCLIP2-S0's image tower fits
+(11.4M parameters) but outputs a different 512-d space, so we freeze it and learn a head into the teacher's 768-d space.
+
+\textbf{Student and loss.} The head standardizes the 512-d embedding and applies Dense(1024, GELU), Dense(768),
+giving $\mathbf{s}$. With teacher vector $\mathbf{t}$,
+\begin{equation}
+\mathcal{L} = 1-\cos(\mathbf{s},\mathbf{t})
++ \sum_{E\in\mathcal{T}} \mathrm{KL}\!\left(\sigma(\alpha\,\hat{\mathbf{t}}E^{\top}) \,\middle\|\, \sigma(\alpha\,\hat{\mathbf{s}}E^{\top})\right),
+\label{eq:loss}
+\end{equation}
+where $\mathcal{T}$ holds the three tables, $\hat{\cdot}$ is L2 normalization, $\sigma$ the softmax and $\alpha = 50$.
+The KL terms make the student rank each table like the teacher, which the argmax and gap test consume; regressing raw
+table scores instead collapsed the student to nearly one vector. We train on 17,152 COCO~\citep{lin2014coco} photos
+(AdamW, lr $10^{-3}$, batch 128, 40 epochs), keep the best epoch on 1,000 validation photos and test on 300 held-out
+photos. The head (5.3\,MB, NumPy) runs in about 1\,ms on the Pi. Earlier MobileNetV2~\citep{sandler2018mobilenetv2}
+students peaked at 41.2\% object agreement (width 1.0, 224\,px), against 63.5\% for frozen MobileCLIP2-S0 on validation.
+
+\begin{table}[t]
+\caption{Agreement with the teacher's top answer on 300 held-out photos (\%, 95\% intervals about $\pm$5.5).
+Ceiling: the teacher on a 224\,px square of the photo vs.\ on the original.}
+\label{tab:kd}
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & MobileCLIP & \textbf{+ KD head} & Gain & Teacher \\
+ & zero-shot & \textbf{(ours)} & & ceiling \\
+\midrule
+Objects (159) & 53.7 & \textbf{61.7} & +8.0 & 82.3 \\
+Colours (19) & 38.7 & \textbf{50.7} & +12.0 & 72.7 \\
+Scenes (30) & 54.0 & \textbf{70.0} & +16.0 & 84.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Results.} Distillation adds 8, 12 and 16 points over MobileCLIP2-S0 zero-shot with its own text tower
+(\cref{tab:kd}). The reachable bound is well below 100\%: on a 224\,px square of a photo the teacher agrees with its
+own full-resolution object answer only 82.3\% of the time, and its top two object scores are tightly packed (median
+gap 0.012). Against true COCO labels on a 5-way main-object task the student moves from 45.4\% to 48.0\%, near the
+teacher's 50.9\%.
+
+\textbf{Calibration and precision.} As in selective classification, each $\tau_k$ is the smallest gap whose answered
+share agrees with the teacher 70\% of the time on validation photos. On test photos the Pi then answers 81\% of
+object, 31\% of colour and 99\% of scene questions at 67.5, 73.1 and 70.5\% agreement; an 85\% target cut object
+coverage to 38\%. Full int8 quantization of MobileCLIP2-S0 destroyed its output (cosine 0.12 to fp32), and the best
+mixed scheme (cosine 0.83, 20.9\,MB) was no faster on the Cortex-A53 (734 vs.\ 730\,ms), so we deploy fp32.
+
+% ===========================================================================
+\section{The Phone Tier}
+\label{sec:phone}
+
+\textbf{Compression.} Our first phone model was Gemma~3 4B. We built 13 llama.cpp quantizations of the 8.62\,GB
+original and scored each on WikiText-2~\citep{merity2016wikitext} perplexity and 50 VizWiz~\citep{gurari2018vizwiz}
+questions (\cref{tab:gemmaq}). Down to 4 bits nothing measurable was lost; 2 bits broke vision even with an importance
+matrix. An 8-bit vision projector gave 3.08\,GB, 2.8$\times$ smaller than the original and 23\% smaller than Google's
+QAT release at the same VQA score.
+
+\begin{table}[t]
+\caption{Gemma~3 4B compression (sizes include the vision projector). PPL: WikiText-2 ($\pm$1.1). VQA: VizWiz,
+50 questions ($\pm$0.07).}
+\label{tab:gemmaq}
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Version & GB & PPL $\downarrow$ & VQA $\uparrow$ \\
+\midrule
+16-bit original & 8.62 & 20.32 & 0.37 \\
+4-bit Q4\_K\_M & 3.34 & 20.04 & 0.37 \\
+\quad + 8-bit vision projector & \textbf{3.08} & 20.04 & 0.37 \\
+2-bit Q2\_K + imatrix & 2.58 & 20.11 & 0.23 \\
+Google QAT Q4\_0 & 4.01 & 17.12 & 0.37 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Where the time goes.} In our app, 4-bit Gemma took 85.5\,s to encode the image, about 2\,s to prefill and
+5.4 tokens/s to decode: 98\% of the 87.5\,s time to first token (TTFT) was the vision encoder, which always processes
+896$\times$896 pixels as 4,096 patches. That stage is compute-bound, so weight precision barely matters, and token
+pruning inside the language model targets the already-fast part. Shrinking Gemma's fixed-resolution input by
+interpolating its position embeddings cut encoding to 34.5\,s at 672\,px, but then misidentified a plug, and at
+448\,px misread a newspaper.
+
+\textbf{A visual-token budget before the encoder.} We screened eleven VLMs on TextVQA~\citep{singh2019textvqa},
+VizWiz and CPU time. Qwen3-VL 4B read text best (0.857 vs.\ 0.763 for Gemma~3), ran about 3.5$\times$ faster on CPU
+and needs 2.95\,GB at 4 bits. It cuts images of any size into 16\,px patches and merges 2$\times$2 into one token, so
+for a budget of $B$ tokens we resize each frame, keeping its aspect ratio, to at most
+\begin{equation}
+P_{\max} = B\,p^2 m^2 = 512 \cdot 16^2 \cdot 2^2 = 524{,}288 \text{ pixels}.
+\label{eq:budget}
+\end{equation}
+Writing $P_{\max}$ into the \texttt{image\_max\_pixels} field of the projector's GGUF header makes stock llama.cpp apply
+it with no retraining or code change. We also implemented FastV-style post-encoder pruning in llama.cpp, but with the
+encoder at 40.1\,s and prefill at 1.5\,s it could save at most about 1\,s, so we did not deploy it.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=12pt, width=0.95\columnwidth, height=3.4cm,
+  ymin=0, ymax=135, ylabel={TTFT on phone (s)}, ylabel style={font=\scriptsize},
+  symbolic x coords={g896,g672,qdef,q512},
+  xticklabels={{Gemma 3\\896\,px},{Gemma 3\\672\,px$^\dagger$},{Qwen3-VL\\default},{Qwen3-VL\\512 tok}},
+  xtick=data, xticklabel style={align=center, font=\scriptsize}, yticklabel style={font=\scriptsize},
+  nodes near coords, nodes near coords style={font=\scriptsize}, enlarge x limits=0.18,
+  axis lines*=left, ymajorgrids, grid style={gray!25}]
+\addplot[fill=gray!50, draw=black] coordinates {(g896,79.6) (g672,35.5) (qdef,119.6) (q512,41.6)};
+\end{axis}
+\end{tikzpicture}
+\caption{TTFT on the phone, same photo and question (single runs). $^\dagger$Faster but wrong on our plug test.}
+\label{fig:ttft}
+\end{figure}
+
+\textbf{Results.} With the budget, Qwen3-VL's TTFT falls from 119.6\,s to 41.6\,s (\cref{fig:ttft}), 2.9$\times$
+faster than its default and 1.9$\times$ faster than Gemma~3, and it still identified the plug and read ``Fast
+Charging'' on it. A 640$\times$480 webcam frame is already under $P_{\max}$ ($\sim$300 tokens), so rerouted glasses
+frames should be faster still; we have not yet timed them.
+
+% ===========================================================================
+\section{End-to-End Evaluation}
+\label{sec:e2e}
+
+We asked 107 questions about 13 photos and logged each route. The Pi answered 58\% itself (1.5--2.5\,s); step~1 sent
+31\% to the phone by type (0.27\,s + 41.6\,s); 11\% were simple types that failed the gap test (2.0\,s + 41.6\,s), 10
+of 12 of them colour questions. Keyword rules give 59/30/11\% on the same set (three questions differ). Weighting
+each path's measured latency by its share,
+\begin{equation}
+\bar{T} \approx 0.58(2.0) + 0.31(41.9) + 0.11(43.6) \approx 18.9\,\mathrm{s},
+\label{eq:wait}
+\end{equation}
+against 41.6\,s if every question went to the phone: a 2.2$\times$ reduction, and a phone busy for only 42\% of
+questions. This excludes speech recognition and Wi-Fi transfer, which we have not measured.
+
+% ===========================================================================
+\section{Limitations and Conclusion}
+\label{sec:limits}
+
+Our evaluations are small: the hand-written router sets have 119 questions, VQA~v2 labels are automatic and noisy,
+the end-to-end split covers 13 photos, distillation is tested on 300 photos against the teacher, and phone timings are
+single runs. That the 512-token budget preserves answers rests on one on-device photo plus full-resolution benchmarks.
+Memory and energy are not measured, the classifier under-serves first-person questions, and the Pi gives one answer
+per frame from a fixed vocabulary.
+
+MetaGlance shows that a 1\,GB device on glasses can answer most simple visual questions in about two seconds when it
+has a learned sense of what it can answer: a weakly supervised 176\,KB classifier and a frozen backbone distilled into
+a large teacher's space let a Raspberry Pi reuse that teacher's answer tables and defer the rest. On the phone,
+profiling moved compression effort from the language model to the vision encoder, where a pre-encoder token budget
+gave a 2.9$\times$ speed-up. Together the tiers cut the estimated mean wait from 41.6\,s to 18.9\,s with no data
+leaving the user's devices. Next steps are real spoken glasses questions, multi-object answers and energy measurement.
+
+\section*{Impact Statement}
+
+Offline visual assistance keeps images of users' surroundings off remote servers, which may especially benefit blind
+and low-vision users. Without a stronger remote model, a small model that answers confidently but wrongly could
+mislead a user who cannot check the scene, which is why our router defaults to the larger model. Frames are processed
+only when the wearer asks and stay on the wearer's own devices.
+
+\section*{Acknowledgements}
+
+This work was the final project for ECE~690OD, Advanced On-Device Deep Learning, University of Massachusetts Amherst.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\end{document}
